@@ -1,0 +1,23 @@
+[tool.poetry]
+name = "local_wandb"
+version = "0.1.0"
+description = "Local cache for Weights & Biases projects"
+authors = ["todo <todo@users.noreply.github.com>"]
+package-mode = true
+packages = [
+    {include = "local_wandb", from = "src"}
+]
+
+[tool.poetry.dependencies]
+python = ">=3.12"
+wandb = "^0.28.0"
+tqdm = "^4.68.4"
+pathlib = "^1.0.1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.1.1"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
