@@ -5,7 +5,7 @@ from pathlib import Path
 import wandb
 
 from local_wandb.base import WandbBase
-from local_wandb.utils.storage import JsonCache
+from local_wandb.utils.storage import JsonCache, CSVCache
 
 
 class WandbRun(WandbBase):
@@ -29,26 +29,22 @@ class WandbRun(WandbBase):
         self.cache_format = cache_format
 
         # Run-specific directory: main_dir/project_name/{run_id}/
-        self.run_path = Path(main_dir) / project_name / self._api_run.id
-        self._metadata_file = self.run_path / "metadata.json"
-        self._config_file = self.run_path / "config.json"
-        self._summary_file = self.run_path / "summary.json"
-        self._history_file = self.run_path / "history.json"
-        self._artifacts_file = self.run_path / "artifacts.json"
+        self.root = Path(main_dir) / project_name / self._api_run.id
 
         # Override it to also create the runs/ subdirectory and persist data.
         super().__init__(project_name, main_dir)
 
     def setup(self):
         super().setup()
-        self.run_path.mkdir(parents=True, exist_ok=True)
         if self.cache_format == "json":
-            self._cache = JsonCache
+            self._cache = JsonCache(self.root)
+        elif self.cache_format == "csv":
+            self._cache = CSVCache(self.root)
         else:
             raise NotImplemented
         self.cache()
 
-    def cache(self, cache_history=False, cache_artifacts=False):
+    def cache(self, cache_history=False):
         """Write all run data to JSON files."""
         metadata = {
             "id": self.id,
@@ -64,74 +60,41 @@ class WandbRun(WandbBase):
             "project": self.project,
             "path": self.path,
         }
-        self._cache._write(self._metadata_file, metadata)
-
-        self._cache._write(self._config_file, self._api_run.config or {})
-        self._cache._write(self._summary_file, self._api_run.summary or {})
-        # Caching history and artifacts is disabled by default
+        config = self._api_run.config or {}
+        summary = self._api_run.summary or {}
+        self._cache.write_metadata(metadata, config, summary)
+        # Caching history is disabled by default
         if cache_history:
             self._cache_history()
-        if cache_artifacts:
-            self._cache_artifacts()
 
     def _cache_history(self):
         history = self._fetch_history()
-        self._cache._write(self._history_file, history)
+        self._cache.write_history(history)
 
     def _fetch_history(self) -> list[dict]:
-        """Fetch run history as a list of dicts, one per step."""
-        try:
-            df = self._api_run.history(samples=float("inf"))
-        except Exception:
-            return []
+        df = self._api_run.history()
         records = df.to_dict(orient="records")
         return records
 
-    def _cache_artifacts(self):
-        artifacts = self._fetch_artifacts()
-        self._cache._write(self._artifacts_file, artifacts)
-
-    def _fetch_artifacts(self) -> list[dict]:
-        """Fetch artifact metadata for this run."""
-        artifacts = []
-        try:
-            for artifact in self._api_run.artifacts():
-                artifacts.append({
-                    "id": artifact.id,
-                    "name": artifact.name,
-                    "type": artifact.type,
-                    "aliases": list(artifact.aliases) if artifact.aliases else [],
-                    "description": artifact.description or "",
-                    "created_at": artifact.created_at.isoformat() if artifact.created_at else None,
-                    "updated_at": artifact.updated_at.isoformat() if artifact.updated_at else None,
-                })
-        except Exception:
-            pass
-        return artifacts
-
     @property
     def metadata(self) -> dict:
-        return self._cache._read(self._metadata_file)
+        return self._cache.metadata
 
     @property
     def config(self) -> dict:
-        return self._cache._read(self._config_file)
+        return self._cache.config
 
     @property
     def summary(self) -> dict:
-        return self._cache._read(self._summary_file)
+        return self._cache.summary
 
     @property
     def history(self) -> list[dict]:
-        if not self._history_file.exists():
+        history = self._cache.history
+        if history is None:
             self._cache_history()
-        return self._cache._read(self._history_file)
-
-    @property
-    def artifacts(self) -> list[dict]:
-        if not self._artifacts_file.exists():
-            self._cache_artifacts()
-        return self._cache._read(self._artifacts_file)
+            history = self._cache.history
+        return history
 
     def __repr__(self) -> str:
         return (

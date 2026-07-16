@@ -13,6 +13,7 @@ python = ">=3.12"
 wandb = "^0.28.0"
 tqdm = "^4.68.4"
 pathlib = "^1.0.1"
+pandas = "^3.0.3"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.1.1"

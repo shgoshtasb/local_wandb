@@ -6,24 +6,19 @@ from local_wandb.run import WandbRun
 
 
 class WandbProject(WandbBase):
-    def __init__(self, project_name, entity, main_dir, **filters):
-        super().__init__(main_dir, project_name)
+    def __init__(self, project_name, entity, main_dir, cache_format="json", **filters):
+        super().__init__(project_name, main_dir)
         self.entity = entity
         self.default_filters = filters
         self._client = WandbClient(project_name, entity)
         self._runs: list[WandbRun] | None = None
         self.last_crawled = None
+        self.cache_format = cache_format
 
     @property
     def runs(self) -> list[WandbRun]:
-        """Fetch runs from W&B and persist each one locally."""
         if self._runs is None:
-            api_runs = self._client.get_run_list(**self.default_filters)
-            self._runs = [
-                WandbRun(api_run, self.main_dir, self.project_name)
-                for api_run in api_runs
-            ]
-            self.last_crawled = datetime.now()
+            self.get_runs()
         return self._runs
 
     def get_runs(self, **filters) -> list[WandbRun]:
@@ -31,7 +26,7 @@ class WandbProject(WandbBase):
         merged = {**self.default_filters, **filters}
         api_runs = self._client.get_run_list(**merged)
         self._runs = [
-            WandbRun(api_run, self.main_dir, self.project_name)
+            WandbRun(api_run, self.project_name, self.main_dir, self.cache_format)
             for api_run in api_runs
         ]
         self.last_crawled = datetime.now()

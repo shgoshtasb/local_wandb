@@ -9,6 +9,7 @@ def main():
     parser.add_argument("--main_dir", default="data", help="local cache directory")
     parser.add_argument("--entity", help="W&B entity (team/user)")
     parser.add_argument("--project", help="W&B project name")
+    parser.add_argument("--cache_format", default="json", choices=["json", "csv"], help="json|csv")
     parser.add_argument(
         "--filters",
         action="append",
@@ -23,11 +24,14 @@ def main():
             key, value = item.split("=", 1)
             filters[key] = value
 
-    project = WandbProject(args.project, args.entity, args.main_dir, **filters)
+    project = WandbProject(args.project, args.entity, args.main_dir, args.cache_format, **filters)
     runs = project.runs
 
-    for run in runs:
-        print(run)
+    # for run in runs:
+    #     print(run)
+    
+    print(runs[1])
+    print(runs[1].history)
 
 
 if __name__ == "__main__":
