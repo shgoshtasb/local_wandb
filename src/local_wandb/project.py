@@ -1,8 +1,12 @@
 from datetime import datetime
+from pathlib import Path
+import pandas as pd
+from tqdm import tqdm
 
 from local_wandb.base import WandbBase
 from local_wandb.client import WandbClient
 from local_wandb.run import WandbRun
+from local_wandb.utils.utils import dict_to_df
 
 
 class WandbProject(WandbBase):
@@ -31,3 +35,37 @@ class WandbProject(WandbBase):
         ]
         self.last_crawled = datetime.now()
         return self.runs
+
+    def get_dataframe(self, include_history: bool = False) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+        """Read run metadata and history from local disk and return as DataFrames.
+            If history for a run doesn't exist on disk, it will be fetched using the API.
+
+        Returns:
+            A tuple of (metadata_df, history_df). history_df is None if include_history is False
+            or no history data is available.
+        """
+        metadata_records = []
+        history_records = []
+        for run in tqdm(self.runs, desc="Collecting metadata"):
+            meta = dict_to_df(run.metadata, run.config, run.summary)
+            # Add run_id and run_name to distinguish runs
+            meta["run_id"] = run.id
+            meta["run_name"] = run.name
+            metadata_records.append(meta)
+
+            if include_history:
+                history = run.history
+                if history is not None and len(history) > 0:
+                    # Add run_id and run_name columns to each history row
+                    history = pd.DataFrame(history)
+                    history["metadata.id"] = run.id
+                    history["metadata.name"] = run.name
+                    history_records.append(history)
+
+        metadata_df = pd.concat(metadata_records, axis=0)
+        if history_records:
+            history_df = pd.concat(history_records, axis=0)
+        else:
+            history_df = pd.DataFrame()
+
+        return metadata_df, history_df

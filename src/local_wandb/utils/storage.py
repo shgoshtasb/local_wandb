@@ -3,6 +3,7 @@ import json
 from abc import ABC, abstractmethod
 import pandas as pd
 
+from .utils import dict_to_df
 
 class BaseCache(ABC):
     """Abstract base class for cache implementations."""
@@ -125,7 +126,10 @@ class CSVCache(BaseCache):
             data.to_csv(path, index=False)
 
     def _read(self, path: Path) -> pd.DataFrame:
-        return pd.read_csv(path)
+        try:
+            return pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            return pd.DataFrame()
 
     @property
     def _metadata_path(self) -> Path:
@@ -138,10 +142,7 @@ class CSVCache(BaseCache):
     def write_metadata(self, metadata: dict, config: dict, summary: dict) -> None:
         # Store nested dicts as JSON strings in the CSV
 
-        metadata_df = pd.DataFrame({f"metadata.{k}": [v] for k, v in metadata.items()})
-        config_df = pd.DataFrame({f"config.{k}": [v] for k, v in config.items()})
-        summary_df = pd.DataFrame({f"summary.{k}": [v] for k, v in summary.items()})
-        df = pd.concat([metadata_df, config_df, summary_df], axis=1)
+        df = dict_to_df(metadata, config, summary)
         self.write(self._metadata_path, df)
 
     def write_history(self, history: list[dict]) -> None:

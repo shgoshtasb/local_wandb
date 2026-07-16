@@ -30,8 +30,13 @@ def main():
     # for run in runs:
     #     print(run)
     
-    print(runs[1])
-    print(runs[1].history)
+    # print(runs[1])
+    # print(runs[1].history)
+
+    meta_df, hist_df = project.get_dataframe(include_history=True)
+    print(meta_df.head())
+    print(hist_df.head())
+
 
 
 if __name__ == "__main__":
