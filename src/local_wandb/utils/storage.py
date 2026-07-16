@@ -3,7 +3,7 @@ import json
 from abc import ABC, abstractmethod
 import pandas as pd
 
-from .utils import dict_to_df
+from .utils import dictlist_to_df
 
 class BaseCache(ABC):
     """Abstract base class for cache implementations."""
@@ -141,8 +141,7 @@ class CSVCache(BaseCache):
 
     def write_metadata(self, metadata: dict, config: dict, summary: dict) -> None:
         # Store nested dicts as JSON strings in the CSV
-
-        df = dict_to_df(metadata, config, summary)
+        df = dictlist_to_df(metadata=metadata, config=config, summary=summary)
         self.write(self._metadata_path, df)
 
     def write_history(self, history: list[dict]) -> None:

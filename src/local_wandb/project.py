@@ -2,11 +2,12 @@ from datetime import datetime
 from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
+from typing import Any
 
 from local_wandb.base import WandbBase
 from local_wandb.client import WandbClient
 from local_wandb.run import WandbRun
-from local_wandb.utils.utils import dict_to_df
+from local_wandb.utils.utils import dictlist_to_df
 
 
 class WandbProject(WandbBase):
@@ -47,7 +48,7 @@ class WandbProject(WandbBase):
         metadata_records = []
         history_records = []
         for run in tqdm(self.runs, desc="Collecting metadata"):
-            meta = dict_to_df(run.metadata, run.config, run.summary)
+            meta = dictlist_to_df(metadata=run.metadata, config=run.config, summary=run.summary)
             # Add run_id and run_name to distinguish runs
             meta["run_id"] = run.id
             meta["run_name"] = run.name
@@ -69,3 +70,16 @@ class WandbProject(WandbBase):
             history_df = pd.DataFrame()
 
         return metadata_df, history_df
+
+    def update_run(self, run_id, test_metrics: dict[str, Any]) -> None:
+        run = self.get_run(run_id)
+        assert run is not None, f"Couldn't find {run_id} in project {self.project_name}"
+        summary = run.add_test_metrics(test_metrics)
+        # Sync run metrics after update
+        self._client.update_run_sumamry(run, test_metrics)
+
+    def get_run(self, run_id):
+        for run in self.runs:
+            if run.id == run_id:
+                return run
+        return None

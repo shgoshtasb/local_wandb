@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import wandb
 
@@ -61,7 +62,7 @@ class WandbRun(WandbBase):
             "path": self.path,
         }
         config = self._api_run.config or {}
-        summary = self._api_run.summary or {}
+        summary = dict(self._api_run.summary) or {}
         self._cache.write_metadata(metadata, config, summary)
         # Caching history is disabled by default
         if cache_history:
@@ -95,6 +96,15 @@ class WandbRun(WandbBase):
             self._cache_history()
             history = self._cache.history
         return history
+
+    def add_test_metrics(self, test_metrics: dict[str, Any]) -> None:
+        """Add test value metrics to the run, storing locally.
+        """
+        # Store locally
+        self._api_run.summary.update(test_metrics)
+        self.cache()
+        return self._api_run.summary
+
 
     def __repr__(self) -> str:
         return (

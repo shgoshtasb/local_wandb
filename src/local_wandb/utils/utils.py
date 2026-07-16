@@ -1,8 +1,17 @@
 import pandas as pd
 
-def dict_to_df(metadata: dict, config: dict, summary: dict):
-    metadata_df = pd.DataFrame({f"metadata.{k}": [v] for k, v in metadata.items()})
-    config_df = pd.DataFrame({f"config.{k}": [v] for k, v in config.items()})
-    summary_df = pd.DataFrame({f"summary.{k}": [v] for k, v in summary.items()})
-    df = pd.concat([metadata_df, config_df, summary_df], axis=1)
+def dictlist_to_df(**kwargs):
+    combined = _flatten_dict(kwargs)
+    df = pd.DataFrame({k: [v] for k, v in combined.items()})
     return df
+
+def _flatten_dict(d: dict, parent_key: str = "", sep: str = ".") -> dict:
+    """Flatten a nested dictionary using dot notation for keys."""
+    items = []
+    for k, v in d.items():
+        new_key = f"{parent_key}{sep}{k}" if parent_key else k
+        if isinstance(v, dict):
+            items.extend(_flatten_dict(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
+    return dict(items)
